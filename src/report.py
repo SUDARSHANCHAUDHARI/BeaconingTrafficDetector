@@ -12,6 +12,15 @@ from src.interval_analyzer import IntervalProfile, build_interval_profiles
 from src.parser import NetworkEvent, parse_many
 
 
+def md_escape(value: object) -> str:
+    """Escape log-derived text so it cannot inject Markdown or HTML into reports."""
+    text = str(value).replace("\r", " ").replace("\n", " ")
+    text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    for char in "\\`|[]":
+        text = text.replace(char, "\\" + char)
+    return text
+
+
 def event_to_dict(event: NetworkEvent) -> dict:
     """Return a JSON-friendly network event."""
     return {
@@ -78,8 +87,8 @@ def build_report(profiles: list[IntervalProfile], findings: list[BeaconFinding])
         lines.append("No immediate analyst queue was generated.")
     for index, finding in enumerate(sorted_findings[:5], start=1):
         lines.append(
-            f"{index}. **{finding.risk}** {finding.source_ip} -> "
-            f"{finding.destination_ip}:{finding.destination_port} every {finding.average_interval_seconds}s"
+            f"{index}. **{finding.risk}** {md_escape(finding.source_ip)} -> "
+            f"{md_escape(finding.destination_ip)}:{finding.destination_port} every {finding.average_interval_seconds}s"
         )
     lines.extend(
         [
@@ -93,7 +102,7 @@ def build_report(profiles: list[IntervalProfile], findings: list[BeaconFinding])
     for finding in sorted_findings:
         lines.extend(
             [
-                f"### {finding.source_ip} -> {finding.destination_ip}:{finding.destination_port}",
+                f"### {md_escape(finding.source_ip)} -> {md_escape(finding.destination_ip)}:{finding.destination_port}",
                 "",
                 f"- Risk: {finding.risk}",
                 f"- Confidence: {finding.confidence}",
@@ -124,9 +133,9 @@ def build_triage_report(summary: dict, source_risk: list[dict], findings: list[B
         "",
     ]
     for row in source_risk:
-        destinations = ", ".join(row["destinations"]) if row["destinations"] else "none"
+        destinations = ", ".join(md_escape(ip) for ip in row["destinations"]) if row["destinations"] else "none"
         lines.append(
-            f"- `{row['source_ip']}`: {row['max_risk']}, profiles={row['profiles']}, "
+            f"- {md_escape(row['source_ip'])}: {row['max_risk']}, profiles={row['profiles']}, "
             f"findings={row['findings']}, destinations={destinations}"
         )
     lines.extend(["", "## Analyst Queue", ""])
@@ -134,7 +143,7 @@ def build_triage_report(summary: dict, source_risk: list[dict], findings: list[B
         lines.append("- No immediate analyst queue was generated.")
     for finding in sorted(findings, key=lambda item: (-item.score, item.destination_ip))[:8]:
         lines.append(
-            f"- `{finding.risk}` {finding.source_ip} -> {finding.destination_ip}:{finding.destination_port}: "
+            f"- `{finding.risk}` {md_escape(finding.source_ip)} -> {md_escape(finding.destination_ip)}:{finding.destination_port}: "
             f"{finding.event_count} events, interval={finding.average_interval_seconds}s, consistency={finding.consistency}"
         )
     return "\n".join(lines).rstrip() + "\n"
