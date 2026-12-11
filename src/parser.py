@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import csv
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 
@@ -17,12 +17,18 @@ class NetworkEvent:
     protocol: str
 
 
+def _parse_timestamp(value: str) -> datetime:
+    timestamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    # Treat naive timestamps as UTC so mixed logs can be sorted together.
+    return timestamp if timestamp.tzinfo else timestamp.replace(tzinfo=timezone.utc)
+
+
 def parse_events(path: Path) -> list[NetworkEvent]:
     with path.open(encoding="utf-8", newline="") as handle:
         rows = csv.DictReader(handle)
         events = [
             NetworkEvent(
-                timestamp=datetime.fromisoformat(row["timestamp"].replace("Z", "+00:00")),
+                timestamp=_parse_timestamp(row["timestamp"]),
                 source_ip=row["source_ip"],
                 destination_ip=row["destination_ip"],
                 destination_port=int(row["destination_port"]),

@@ -1,10 +1,11 @@
 from pathlib import Path
+import tempfile
 import unittest
 
 from src.beacon_score import detect_beacons
 from src.interval_analyzer import build_interval_profiles
 from src.parser import parse_events, parse_many
-from src.report import build_report, build_source_risk, build_summary, build_triage_report
+from src.report import md_escape, build_report, build_source_risk, build_summary, build_triage_report
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,6 +45,26 @@ class BeaconingTests(unittest.TestCase):
         self.assertEqual(11, summary["events"])
         self.assertTrue(any(row["source_ip"] == "10.0.0.9" and row["max_risk"] == "high" for row in source_risk))
         self.assertIn("Beaconing Traffic Triage", triage)
+
+    def test_mixed_naive_and_utc_timestamps_sort(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mixed.csv"
+            path.write_text(
+                "timestamp,source_ip,destination_ip,destination_port,protocol\n"
+                "2026-01-01T00:01:00Z,a,b,443,tcp\n"
+                "2026-01-01T00:00:00,a,b,443,tcp\n",
+                encoding="utf-8",
+            )
+            events = parse_events(path)
+
+        self.assertEqual(2, len(events))
+        self.assertLess(events[0].timestamp, events[1].timestamp)
+
+    def test_md_escape_neutralises_log_controlled_markdown(self) -> None:
+        escaped = md_escape("<img src=x>|[x](y)`\n# h")
+
+        self.assertEqual("&lt;img src=x&gt;\\|\\[x\\](y)\\` # h", escaped)
+        self.assertNotIn("\n", escaped)
 
 
 if __name__ == "__main__":
