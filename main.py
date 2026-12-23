@@ -22,6 +22,9 @@ def main() -> None:
     parser.add_argument("logs", nargs="+", type=Path, help="CSV network log file(s)")
     parser.add_argument("--out-dir", type=Path, default=Path("reports"))
     args = parser.parse_args()
+    for path in args.logs:
+        if path.is_dir() or not path.exists():
+            parser.error(f"input file not found: {path}")
 
     events = parse_many(args.logs)
     profiles = build_interval_profiles(events)

@@ -160,6 +160,9 @@ def main() -> None:
     parser.add_argument("--source-risk-out", type=Path, default=Path("reports/source-risk.json"))
     parser.add_argument("--triage-out", type=Path, default=Path("reports/triage.md"))
     args = parser.parse_args()
+    for path in args.logs:
+        if path.is_dir() or not path.exists():
+            parser.error(f"input file not found: {path}")
 
     events = parse_many(args.logs)
     profiles = build_interval_profiles(events)
